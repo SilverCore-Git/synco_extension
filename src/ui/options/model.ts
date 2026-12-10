@@ -3,7 +3,9 @@ import type { VaultEntry } from '../../vault/vault';
 /** Canal vers le worker et le navigateur pour la page d'options. */
 export interface OptionsBackend {
   version(): string;
-  list(): Promise<{ entries: VaultEntry[]; allowedOrigins: string[] }>;
+  list(): Promise<{ entries: VaultEntry[]; allowedOrigins: string[]; autoApproved: string[] }>;
+  /** Retire « Toujours autoriser » pour cette origine : la fenêtre de l'extension redemandera l'accord. */
+  forgetAutoApprove(origin: string): Promise<void>;
   hostAccess(): Promise<{ origin: string; granted: boolean }[]>;
   remove(origin: string, deviceId: string): Promise<void>;
   /** Doit être appelée directement dans le gestionnaire d'un clic (geste de l'utilisateur). */
@@ -29,6 +31,8 @@ export interface OptionsState {
   hosts: { origin: string; granted: boolean }[];
   /** Accès élargi à tous les sites accordé (actions de page). */
   broad: boolean;
+  /** Origines « Toujours autoriser » (ouverture sans fenêtre). */
+  autoApproved: string[];
   groups: OriginGroup[];
   confirm: VaultEntry | null;
   busy: boolean;
@@ -49,7 +53,7 @@ export class OptionsModel {
   constructor(private readonly backend: OptionsBackend) {
     this.state = {
       status: 'loading', error: null, notice: null, version: backend.version(),
-      hosts: [], broad: false, groups: [], confirm: null, busy: false,
+      hosts: [], broad: false, autoApproved: [], groups: [], confirm: null, busy: false,
     };
   }
 
@@ -64,8 +68,8 @@ export class OptionsModel {
 
   async refresh(): Promise<void> {
     try {
-      const [{ entries, allowedOrigins }, hosts, broad] = await Promise.all([this.backend.list(), this.backend.hostAccess(), this.backend.broadAccess()]);
-      this.set({ status: 'ready', error: null, hosts, broad, groups: groupEntries(entries, allowedOrigins) });
+      const [{ entries, allowedOrigins, autoApproved }, hosts, broad] = await Promise.all([this.backend.list(), this.backend.hostAccess(), this.backend.broadAccess()]);
+      this.set({ status: 'ready', error: null, hosts, broad, autoApproved: autoApproved ?? [], groups: groupEntries(entries, allowedOrigins) });
     } catch {
       this.set({ status: 'error', error: 'L\'extension ne répond pas. Rechargez cette page ; si le problème persiste, désactivez puis réactivez l\'extension.' });
     }
@@ -101,6 +105,18 @@ export class OptionsModel {
         ? ok ? 'Accès élargi retiré.' : 'Le retrait de l\'accès élargi a échoué.'
         : ok ? 'Accès élargi accordé.' : 'L\'accès élargi n\'a pas été accordé.',
     });
+    await this.refresh();
+  }
+
+  async forgetAutoApprove(origin: string): Promise<void> {
+    if (this.state.busy) return;
+    this.set({ busy: true });
+    try {
+      await this.backend.forgetAutoApprove(origin);
+      this.set({ busy: false, notice: 'Synco redemandera votre accord à chaque ouverture.' });
+    } catch {
+      this.set({ busy: false, notice: 'Le changement a échoué. Réessayez.' });
+    }
     await this.refresh();
   }
 

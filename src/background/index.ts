@@ -8,13 +8,15 @@ import { IdbDeviceSecret } from '../vault/idbSecret';
 import { Vault } from '../vault/vault';
 import { centerOver } from './placement';
 import { onExtensionInstalled, onPermissionsAdded, type OnboardingHost } from './onboarding';
+import { AutoApproveStore } from './autoApprove';
 import { PromptManager, type PromptHost } from './prompt';
 import { MemoryLimiterStore, SlidingWindowLimiter } from './rateLimit';
 import { Router } from './router';
 import { ExtensionVaultStorage, SessionLimiterStore, type StorageAreaLike } from './storage';
 
 const secret = new IdbDeviceSecret();
-const vault = new Vault({ storage: new ExtensionVaultStorage(api.storage.local as StorageAreaLike), secret });
+const localArea = new ExtensionVaultStorage(api.storage.local as StorageAreaLike);
+const vault = new Vault({ storage: localArea, secret });
 
 const host: PromptHost = {
   async openWindow(sessionId, _tabId, size) {
@@ -47,6 +49,7 @@ const limiter = new SlidingWindowLimiter({
 const router = new Router({
   vault,
   prompts: new PromptManager({ host, limiter }),
+  autoApprove: new AutoApproveStore(localArea),
   allowedOrigins: BUILT_IN_ORIGINS,
   extensionId: api.runtime.id,
   baseUrl: api.runtime.getURL('/'),

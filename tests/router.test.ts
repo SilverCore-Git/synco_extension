@@ -234,6 +234,7 @@ describe('create et load via l\'invite', () => {
     const fake = new Router({
       vault: { ...bg.vault, has: async () => false, needsPin: async () => false, list: async () => [], remove: async () => {}, load: async () => dk, create: async () => dk } as never,
       prompts: bg.prompts,
+      autoApprove: bg.autoApprove,
       allowedOrigins: ALLOWED,
       extensionId: EXT_ID,
       baseUrl: BASE,
@@ -287,6 +288,7 @@ describe('refus avant toute opération', () => {
     const boom = new Router({
       vault: { ...bg.vault, list: async () => { throw new Error('secret interne 1234'); } } as never,
       prompts: bg.prompts,
+      autoApprove: bg.autoApprove,
       allowedOrigins: ALLOWED,
       extensionId: EXT_ID,
       baseUrl: BASE,

@@ -16,7 +16,10 @@ export function createOptionsBackend(): OptionsBackend {
   return {
     version: () => api.runtime.getManifest().version,
     async list() {
-      return result<{ entries: VaultEntry[]; allowedOrigins: string[] }>(await send({ op: 'list' }));
+      return result<{ entries: VaultEntry[]; allowedOrigins: string[]; autoApproved: string[] }>(await send({ op: 'list' }));
+    },
+    async forgetAutoApprove(origin) {
+      result(await send({ op: 'forgetAutoApprove', origin }));
     },
     async hostAccess() {
       return result<{ hosts: { origin: string; granted: boolean }[] }>(await send({ op: 'hostAccess' })).hosts;

@@ -128,6 +128,13 @@ Synco ? », ou « Protéger cet appareil » pour `create`), une ligne d'aide, un
 code n'est demandé. Le geste de l'utilisateur dans une fenêtre que la page ne peut ni ouvrir seule, ni lire, ni
 cliquer est ce qui sépare la page de DK.
 
+**« Toujours autoriser ».** Pour `load` d'un enregistrement sans PIN, la fenêtre propose une case « Toujours
+autoriser » au-dessus du bouton. Cochée au moment de l'accord, elle mémorise l'origine (clé `auto-approve` de
+`storage.local`, hors du préfixe `vault:`) : les `load` suivants de cette origine rendent DK **sans fenêtre**. Elle
+n'est jamais proposée pour `create` (remplacer une clé demande toujours l'accord) ni pour un ancien enregistrement à
+PIN, et le worker ignore une demande de mémorisation venue d'une invite qui ne la propose pas. La page des réglages
+liste les origines concernées ; « Toujours demander » retire le choix.
+
 **Ancien enregistrement (format 1) : le PIN, une dernière fois.** La fenêtre affiche le même pavé que le PIN local de
 Synco (`PinPad.vue`) : quatre cases qui se remplissent en vert, la ligne d'erreur, le pavé (EFFACER · 0 · OK, clavier
 physique accepté), « Annuler », et une ligne de limite (effacement après 10 erreurs). Le code saisi fait **4 chiffres**
@@ -280,7 +287,7 @@ ont un état.
 | # | Menace | Réponse | Reste |
 | --- | --- | --- | --- |
 | M1 | A1 lit le coffre directement (comme l'IndexedDB du coffre PIN de la page) | Les données sont dans l'origine de l'extension, hors de portée du JavaScript de la page. L'enregistrement ne peut pas être exfiltré pour un essai hors ligne. | — |
-| M2 | A1 appelle `load` en silence | Chaque `load` ouvre une fenêtre de l'extension qui exige un geste de l'utilisateur (« Autoriser ») ; une invite à la fois ; 3 par minute ; 2 minutes au plus. | Si l'utilisateur autorise une invite déclenchée par A1, A1 reçoit DK. Un PIN n'y changeait rien : l'utilisateur le tapait de la même façon. L'invite ne distingue pas l'application d'un script injecté dans l'application : A1 *est* sur la bonne origine, donc afficher l'origine n'aiderait pas. |
+| M2 | A1 appelle `load` en silence | Sauf « Toujours autoriser » coché, chaque `load` ouvre une fenêtre de l'extension qui exige un geste de l'utilisateur (« Autoriser ») ; une invite à la fois ; 3 par minute ; 2 minutes au plus. | Si l'utilisateur autorise une invite déclenchée par A1, A1 reçoit DK. Un PIN n'y changeait rien : l'utilisateur le tapait de la même façon. L'invite ne distingue pas l'application d'un script injecté dans l'application : A1 *est* sur la bonne origine, donc afficher l'origine n'aiderait pas. Si l'utilisateur a coché « Toujours autoriser » (16.4), A1 obtient DK sans geste : c'est le prix du confort choisi, réversible depuis les réglages. |
 | M3 | A1 devine le PIN d'un ancien enregistrement par l'interface | Chaque essai passe par la fenêtre de l'extension (geste de l'utilisateur), avec le compteur 16.5 et l'effacement au 10ᵉ échec. Format 2 : aucun secret à deviner. | — |
 | M4 | A1 efface l'enregistrement (`remove`) ou le remplace (`create`) | `remove` sans PIN est un choix (on peut toujours se déconnecter) ; `create` passe par l'invite, qui signale le remplacement. | Déni de service : l'appareil doit être relié de nouveau. Aucune fuite de clé. |
 | M5 | A1 sonde l'existence d'enregistrements | `status` et `has` ne parlent que de l'origine appelante. | A1 apprend les `deviceId` de cette origine, que l'application connaît déjà. |

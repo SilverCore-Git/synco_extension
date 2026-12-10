@@ -8,8 +8,8 @@ export type Phase = 'loading' | 'approve' | 'enter' | 'confirm' | 'verifying' | 
 export interface PromptBackend {
   hello(): Promise<{ ok: true; info: PromptInfo } | { ok: false }>;
   ping(): Promise<boolean>;
-  /** `null` : accord sans PIN (bouton « Autoriser »). */
-  submit(pin: string | null): Promise<SubmitOutcome>;
+  /** `null` : accord sans PIN (bouton « Autoriser »). `remember` : case « Toujours autoriser » cochée. */
+  submit(pin: string | null, remember: boolean): Promise<SubmitOutcome>;
   cancel(): Promise<void>;
 }
 
@@ -35,6 +35,9 @@ export interface PromptView {
   keypadEnabled: boolean;
   canSubmit: boolean;
   submitLabel: string;
+  /** La case « Toujours autoriser » est proposée (ouverture, sans PIN). */
+  canRemember: boolean;
+  remember: boolean;
   /** Secondes avant expiration de l'invite. */
   remainingSeconds: number | null;
   /** Secondes avant le prochain essai possible. */
@@ -77,6 +80,7 @@ export class PromptController {
   private errorSeq = 0;
   private lockedUntil: number | null = null;
   private lastPing = 0;
+  private remember = false;
   private listener: (view: PromptView) => void = () => undefined;
   private readonly now: () => number;
 
@@ -120,6 +124,13 @@ export class PromptController {
         if (this.phase === 'enter' && this.pin.length === PIN_LENGTH) void this.submit();
       }, AUTO_SUBMIT_MS);
     }
+  }
+
+  /** Case « Toujours autoriser » : n'a d'effet que tant que l'accord n'est pas envoyé. */
+  toggleRemember(): void {
+    if (this.phase !== 'approve' || !this.info?.canRemember) return;
+    this.remember = !this.remember;
+    this.notify();
   }
 
   backspace(): void {
@@ -175,7 +186,7 @@ export class PromptController {
 
     let outcome: SubmitOutcome;
     try {
-      outcome = await this.deps.backend.submit(pin);
+      outcome = await this.deps.backend.submit(pin, pin === null && this.remember && this.info.canRemember === true);
     } catch {
       outcome = { ok: false, error: { code: 'unavailable', terminal: true } };
     }
@@ -258,6 +269,8 @@ export class PromptController {
       keypadEnabled: typing && !locked,
       canSubmit: approving || (typing && !locked && info !== null && this.pin.length === PIN_LENGTH),
       submitLabel: info?.needsPin ? 'OK' : 'Autoriser',
+      canRemember: info?.canRemember === true && !info.needsPin,
+      remember: this.remember,
       remainingSeconds: info && (typing || approving) ? Math.max(0, Math.ceil((info.expiresAt - now) / 1000)) : null,
       lockSeconds: locked && this.lockedUntil !== null ? Math.ceil((this.lockedUntil - now) / 1000) : null,
     };

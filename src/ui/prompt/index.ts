@@ -17,6 +17,7 @@ if (!SESSION_ID.test(sessionId)) {
     backspace: () => controller.backspace(),
     clear: () => controller.clear(),
     submit: () => void controller.submit(),
+    toggleRemember: () => controller.toggleRemember(),
     cancel: () => void controller.cancel(),
     close: () => window.close(),
   });

@@ -13,14 +13,17 @@ const entry = (over: Partial<VaultEntry> = {}): VaultEntry => ({
   origin: ORIGIN, deviceId: DEVICE, readable: true, pin: false, createdAt: NOW - 86_400_000, failures: 0, lockedUntil: null, ...over,
 });
 
-function backend(over: Partial<OptionsBackend> & { entries?: VaultEntry[]; allowed?: string[]; hosts?: { origin: string; granted: boolean }[] } = {}) {
+function backend(over: Partial<OptionsBackend> & { entries?: VaultEntry[]; allowed?: string[]; hosts?: { origin: string; granted: boolean }[]; autoApproved?: string[] } = {}) {
   const calls = { remove: [] as string[], request: 0 };
-  const state = { entries: over.entries ?? [entry()], hosts: over.hosts ?? [{ origin: ORIGIN, granted: true }] };
+  const state = { entries: over.entries ?? [entry()], hosts: over.hosts ?? [{ origin: ORIGIN, granted: true }], autoApproved: over.autoApproved ?? ([] as string[]) };
   const broad = { granted: false, requests: 0, revokes: 0 };
   const b: OptionsBackend = {
     version: () => '1.2.3',
-    list: over.list ?? (async () => ({ entries: [...state.entries], allowedOrigins: over.allowed ?? [ORIGIN] })),
+    list: over.list ?? (async () => ({ entries: [...state.entries], allowedOrigins: over.allowed ?? [ORIGIN], autoApproved: [...state.autoApproved] })),
     hostAccess: over.hostAccess ?? (async () => state.hosts),
+    forgetAutoApprove: over.forgetAutoApprove ?? (async (o) => {
+      state.autoApproved = state.autoApproved.filter((x) => x !== o);
+    }),
     remove: over.remove ?? (async (o, d) => {
       calls.remove.push(`${o}|${d}`);
       state.entries = state.entries.filter((e) => !(e.origin === o && e.deviceId === d));
@@ -168,7 +171,7 @@ describe('modèle de la page d\'options', () => {
 describe('modules : coffre et actions de page', () => {
   const state = (over: Partial<OptionsState> = {}): OptionsState => ({
     status: 'ready', error: null, notice: null, version: '1.2.3',
-    hosts: [{ origin: ORIGIN, granted: true }], broad: false, groups: groupEntries([entry()], [ORIGIN]), confirm: null, busy: false, ...over,
+    hosts: [{ origin: ORIGIN, granted: true }], broad: false, autoApproved: [], groups: groupEntries([entry()], [ORIGIN]), confirm: null, busy: false, ...over,
   });
   const ui = (over: Partial<OptionsState> = {}, draft: UiState['draft'] = null, help = false): UiState => ({ options: state(over), draft, help });
   const render = (s: UiState, h: UiHandlers = noop, surface: Surface = 'options', active: string | null = 'vault') =>

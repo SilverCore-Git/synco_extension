@@ -144,7 +144,7 @@ function renderVaultPopup({ doc, now, state, handlers }: ModuleContext): HTMLEle
     ? h(doc, 'section', { class: 'help', attrs: { 'aria-label': 'Comment ça marche' } },
         h(doc, 'ul', { class: 'points' },
           point('L\'extension garde la clé de cet appareil. Elle ne quitte jamais votre ordinateur.'),
-          point('À chaque ouverture de Synco, une petite fenêtre de l\'extension vous demande d\'autoriser l\'accès.'),
+          point('À chaque ouverture de Synco, une petite fenêtre de l\'extension vous demande d\'autoriser l\'accès, sauf si vous y avez coché « Toujours autoriser ».'),
           point('Sans votre accord dans cette fenêtre, le site ne peut pas lire la clé.'),
         ),
         handlers.openFull ? button(doc, { label: 'Plus de détails', small: true, onClick: handlers.openFull }) : null,
@@ -221,6 +221,23 @@ function renderVaultFull({ doc, now, state, handlers }: ModuleContext): HTMLElem
             h(doc, 'span', { class: 'site-state', text: host.granted ? 'Accès accordé' : 'Accès refusé' }),
           )),
         ),
+    !loading && s.autoApproved.length > 0
+      ? h(doc, 'div', { class: 'auto-approve' },
+          h(doc, 'p', { class: 'muted', text: 'Toujours autorisé : Synco ouvre vos messages sans demander votre accord dans la fenêtre de l\'extension.' }),
+          h(doc, 'ul', { class: 'site-list' },
+            ...s.autoApproved.map((origin) => h(doc, 'li', { class: 'site ok' },
+              h(doc, 'span', { class: 'site-origin', text: origin }),
+              handlers.forgetAutoApprove
+                ? button(doc, {
+                    label: 'Toujours demander', small: true, disabled: s.busy,
+                    ariaLabel: `Toujours demander l'accord pour ${origin}`,
+                    onClick: () => handlers.forgetAutoApprove!(origin),
+                  })
+                : null,
+            )),
+          ),
+        )
+      : null,
   );
 
   const point = (text: string) => h(doc, 'li', {}, icon(doc, 'shield-check'), h(doc, 'span', { text }));

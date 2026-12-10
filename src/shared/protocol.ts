@@ -67,14 +67,15 @@ export interface VaultEnvelope {
 export type PromptMessage =
   | { kind: 'prompt'; type: 'hello'; sessionId: string }
   | { kind: 'prompt'; type: 'ping'; sessionId: string }
-  | { kind: 'prompt'; type: 'submit'; sessionId: string; pin?: string | null }
+  | { kind: 'prompt'; type: 'submit'; sessionId: string; pin?: string | null; remember?: boolean }
   | { kind: 'prompt'; type: 'cancel'; sessionId: string };
 
 /** Messages de la page d'options vers le worker. */
 export type InternalMessage =
   | { kind: 'internal'; op: 'list' }
   | { kind: 'internal'; op: 'hostAccess' }
-  | { kind: 'internal'; op: 'remove'; origin: string; deviceId: string };
+  | { kind: 'internal'; op: 'remove'; origin: string; deviceId: string }
+  | { kind: 'internal'; op: 'forgetAutoApprove'; origin: string };
 
 export type ParseResult = { ok: true; request: Request } | { ok: false; id: number | null; message: string };
 

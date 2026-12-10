@@ -6,14 +6,14 @@ import { asEl, buttonByText, fakeDoc, type FakeElement } from './helpers/fakeDom
 const base: PromptView = {
   phase: 'enter', mode: 'load', origin: 'https://app.synco.one', reason: null, replacing: false, pinEntry: true, detail: null,
   title: 'Entrez votre code PIN', hint: 'Pour déverrouiller.', error: null, errorSeq: 0, dots: 0, slots: 4,
-  keypadEnabled: true, canSubmit: false, submitLabel: 'Déverrouiller', remainingSeconds: 90, lockSeconds: null,
+  keypadEnabled: true, canSubmit: false, submitLabel: 'Déverrouiller', canRemember: false, remember: false, remainingSeconds: 90, lockSeconds: null,
 };
 
 function make() {
   const calls: string[] = [];
   const v = createPromptView(fakeDoc(), {
     press: (d) => calls.push(`press:${d}`), backspace: () => calls.push('backspace'), clear: () => calls.push('clear'),
-    submit: () => calls.push('submit'), cancel: () => calls.push('cancel'), close: () => calls.push('close'),
+    submit: () => calls.push('submit'), toggleRemember: () => calls.push('remember'), cancel: () => calls.push('cancel'), close: () => calls.push('close'),
   });
   const root = asEl(v.root);
   return { v, root, calls };

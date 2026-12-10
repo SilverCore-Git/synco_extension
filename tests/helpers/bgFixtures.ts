@@ -1,3 +1,4 @@
+import { AutoApproveStore } from '../../src/background/autoApprove';
 import { PromptManager, type PromptHost, type Timers } from '../../src/background/prompt';
 import { MemoryLimiterStore, SlidingWindowLimiter } from '../../src/background/rateLimit';
 import { Router } from '../../src/background/router';
@@ -141,9 +142,11 @@ export function makeBackground(over: { maxPrompts?: number; hostAccess?: () => P
         : value;
     },
   });
+  const autoApprove = new AutoApproveStore(storage);
   const router = new Router({
     vault: spiedVault,
     prompts,
+    autoApprove,
     allowedOrigins: ALLOWED,
     extensionId: EXT_ID,
     baseUrl: BASE,
@@ -161,13 +164,13 @@ export function makeBackground(over: { maxPrompts?: number; hostAccess?: () => P
    * Demande create/load, répond dans l'invite (accord si `pin` vaut `null`, sinon le PIN d'un ancien enregistrement),
    * et retourne la réponse finale.
    */
-  async function promptFlow(op: 'create' | 'load', pin: string | null = null, origin = ORIGIN, deviceId = DEVICE) {
+  async function promptFlow(op: 'create' | 'load', pin: string | null = null, origin = ORIGIN, deviceId = DEVICE, remember = false) {
     const before = host.opened.length;
     const done = router.handle(vaultMsg(op, { deviceId }), pageSender(origin)) as Promise<any>;
     await until(() => host.opened.length > before, 'ouverture de l\'invite');
-    const submit = await router.handle({ kind: 'prompt', type: 'submit', sessionId: host.sessionId, pin }, promptSender(host.sessionId));
+    const submit = await router.handle({ kind: 'prompt', type: 'submit', sessionId: host.sessionId, pin, remember }, promptSender(host.sessionId));
     return { response: await done, submit: submit as any };
   }
 
-  return { storage, secret, vault, vaultCalls, host, timers, limiter, limiterStore, prompts, router, vaultMsg, promptFlow };
+  return { storage, autoApprove, secret, vault, vaultCalls, host, timers, limiter, limiterStore, prompts, router, vaultMsg, promptFlow };
 }

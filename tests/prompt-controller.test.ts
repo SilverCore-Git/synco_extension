@@ -4,11 +4,11 @@ import { AUTO_SUBMIT_MS, PromptController, type PromptBackend, type PromptView }
 
 const ORIGIN = 'https://app.synco.one';
 
-function setup(over: Partial<PromptInfo> = {}, handlers: { submit?: (pin: string | null) => Promise<SubmitOutcome>; ping?: () => Promise<boolean>; hello?: PromptBackend['hello'] } = {}) {
+function setup(over: Partial<PromptInfo> = {}, handlers: { submit?: (pin: string | null, remember: boolean) => Promise<SubmitOutcome>; ping?: () => Promise<boolean>; hello?: PromptBackend['hello'] } = {}) {
   let t = 1_000_000;
   // Par défaut, un ancien enregistrement à PIN (le pavé) ; `needsPin: false` donne le bouton « Autoriser ».
-  const info: PromptInfo = { origin: ORIGIN, mode: 'load', reason: null, replacing: false, createdAt: null, needsPin: true, minPin: 4, maxPin: 8, expiresAt: t + 120_000, ...over };
-  const calls = { submit: [] as (string | null)[], ping: 0, cancel: 0, close: 0 };
+  const info: PromptInfo = { origin: ORIGIN, mode: 'load', reason: null, replacing: false, createdAt: null, needsPin: true, canRemember: false, minPin: 4, maxPin: 8, expiresAt: t + 120_000, ...over };
+  const calls = { submit: [] as (string | null)[], remember: [] as boolean[], ping: 0, cancel: 0, close: 0 };
   const scheduled: { fn: () => void; ms: number }[] = [];
   const backend: PromptBackend = {
     hello: handlers.hello ?? (async () => ({ ok: true, info })),
@@ -16,9 +16,10 @@ function setup(over: Partial<PromptInfo> = {}, handlers: { submit?: (pin: string
       calls.ping++;
       return handlers.ping ? handlers.ping() : true;
     },
-    submit: async (pin) => {
+    submit: async (pin, remember) => {
       calls.submit.push(pin);
-      return handlers.submit ? handlers.submit(pin) : { ok: true };
+      calls.remember.push(remember);
+      return handlers.submit ? handlers.submit(pin, remember) : { ok: true };
     },
     cancel: async () => {
       calls.cancel++;

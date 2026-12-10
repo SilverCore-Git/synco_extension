@@ -6,7 +6,7 @@ import type { OptionsState } from '../src/ui/options/model';
 import { renderShell } from '../src/ui/shell';
 import { asEl, fakeDoc, type FakeElement } from './helpers/fakeDom';
 
-const opts: OptionsState = { status: 'ready', error: null, notice: null, version: '9.9.9', hosts: [], broad: false, groups: [], confirm: null, busy: false };
+const opts: OptionsState = { status: 'ready', error: null, notice: null, version: '9.9.9', hosts: [], broad: false, autoApproved: [], groups: [], confirm: null, busy: false };
 const state: UiState = { options: opts, draft: null, help: false };
 const handlers = { grantAccess() {}, askRemove() {}, cancelRemove() {}, confirmRemove() {} };
 

@@ -45,6 +45,12 @@ export interface PromptRequest<T> {
    * la saisie, le reste termine.
    */
   attempt(pin: string | null): Promise<T>;
+  /**
+   * La fenêtre propose « Toujours autoriser » : `load` d'un enregistrement sans PIN seulement. `remember` est appelée
+   * après un accord réussi avec la case cochée.
+   */
+  canRemember?: boolean;
+  remember?(): Promise<void>;
 }
 
 export interface PromptInfo {
@@ -54,6 +60,8 @@ export interface PromptInfo {
   replacing: boolean;
   createdAt: number | null;
   needsPin: boolean;
+  /** La case « Toujours autoriser » est proposée. */
+  canRemember: boolean;
   minPin: number;
   maxPin: number;
   expiresAt: number;
@@ -169,6 +177,7 @@ export class PromptManager {
       replacing: s.req.replacing,
       createdAt: s.req.createdAt,
       needsPin: s.req.needsPin,
+      canRemember: s.req.canRemember === true,
       minPin: MIN_PIN_LENGTH,
       maxPin: MAX_PIN_LENGTH,
       expiresAt: s.expiresAt,
@@ -197,7 +206,8 @@ export class PromptManager {
     if (s) this.settle(s, 'reject', new VaultError('cancelled'));
   }
 
-  async submit(sessionId: string, pin: string | null): Promise<SubmitOutcome> {
+  /** `remember` : case « Toujours autoriser » cochée ; ignorée si l'invite ne la propose pas. */
+  async submit(sessionId: string, pin: string | null, remember = false): Promise<SubmitOutcome> {
     const s = this.active(sessionId);
     if (!s) return { ok: false, error: { code: 'cancelled', message: 'Cette invite a expiré.', terminal: true } };
     // Le pavé n'existe que pour un ancien enregistrement à PIN ; partout ailleurs, la réponse est un simple accord.
@@ -215,6 +225,8 @@ export class PromptManager {
         return { ok: false, error: { code: 'cancelled', message: 'Cette invite a expiré.', terminal: true } };
       }
       this.settle(s, 'resolve', value);
+      // Après l'accord, qui est acquis : un échec d'écriture du choix ne le fait pas échouer (la fenêtre reviendra).
+      if (remember && s.req.canRemember && s.req.remember) await s.req.remember().catch(() => undefined);
       return { ok: true };
     } catch (e) {
       const err = e instanceof VaultError ? e : new VaultError('unavailable', 'Erreur interne de l\'extension.');

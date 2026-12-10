@@ -27,6 +27,8 @@ export interface UiHandlers {
   askRemove(origin: string, deviceId: string): void;
   cancelRemove(): void;
   confirmRemove(): void;
+  /** Réglages : retire « Toujours autoriser » pour une origine. */
+  forgetAutoApprove?(origin: string): void;
   toggleBroad?(): void;
   dismissDraft?(): void;
   toggleHelp?(): void;

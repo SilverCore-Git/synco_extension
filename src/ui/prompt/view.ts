@@ -8,6 +8,7 @@ export interface PromptHandlers {
   backspace(): void;
   clear(): void;
   submit(): void;
+  toggleRemember(): void;
   cancel(): void;
   close(): void;
 }
@@ -103,7 +104,10 @@ export function createPromptView(doc: Document, handlers: PromptHandlers): { roo
   // Cas normal : un accord, sans code. Le bouton reste la seule action principale de la fenêtre.
   const approveBtn = h(doc, 'button', { class: 'primary', attrs: { type: 'button' }, on: { click: handlers.submit } });
   const approveCancel = h(doc, 'button', { class: 'cancel', attrs: { type: 'button' }, on: { click: handlers.cancel } });
-  const approve = h(doc, 'div', { class: 'approve' }, approveBtn, approveCancel);
+  // « Toujours autoriser » : les prochaines ouvertures de Synco n'ouvriront plus cette fenêtre (retirable dans les réglages).
+  const rememberBox = h(doc, 'input', { attrs: { type: 'checkbox' }, on: { change: handlers.toggleRemember } });
+  const rememberRow = h(doc, 'label', { class: 'remember' }, rememberBox, h(doc, 'span', { text: 'Toujours autoriser' }));
+  const approve = h(doc, 'div', { class: 'approve' }, rememberRow, approveBtn, approveCancel);
 
   const closeBtn = h(doc, 'button', { class: 'primary', text: 'Fermer', attrs: { type: 'button' }, on: { click: handlers.close } });
   const closeRow = h(doc, 'div', { class: 'actions fill' }, closeBtn);
@@ -152,6 +156,9 @@ export function createPromptView(doc: Document, handlers: PromptHandlers): { roo
     approveBtn.setAttribute('class', view.phase === 'verifying' ? 'primary busy' : 'primary');
     approveBtn.disabled = view.phase === 'verifying';
     approveCancel.textContent = showApprove ? 'Annuler' : '';
+    rememberRow.hidden = !(showApprove && view.canRemember);
+    rememberBox.checked = view.remember;
+    rememberBox.disabled = view.phase !== 'approve';
     closeRow.hidden = active || view.phase === 'loading' || view.phase === 'done';
     root.setAttribute('aria-busy', view.phase === 'verifying' || view.phase === 'loading' ? 'true' : 'false');
 

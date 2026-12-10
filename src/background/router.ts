@@ -13,12 +13,15 @@ import {
 import { toB64 } from '../vault/encoding';
 import { VaultError } from '../vault/errors';
 import type { Vault } from '../vault/vault';
+import type { AutoApproveStore } from './autoApprove';
 import { authenticateSender, isExtensionPage, type SenderLike } from './auth';
 import type { PromptManager } from './prompt';
 
 export interface RouterDeps {
   vault: Pick<Vault, 'create' | 'load' | 'needsPin' | 'remove' | 'has' | 'list'>;
   prompts: PromptManager;
+  /** Origines « Toujours autoriser » : leurs `load` sans PIN n'ouvrent plus la fenêtre. */
+  autoApprove: Pick<AutoApproveStore, 'has' | 'add' | 'remove' | 'list'>;
   allowedOrigins: readonly string[];
   extensionId: string;
   /** `runtime.getURL('/')` : sert à reconnaître les pages de l'extension. */
@@ -102,6 +105,16 @@ export class Router {
         if (req.op === 'load' && !exists) throw new VaultError('missing');
         // Seul un ancien enregistrement à PIN demande encore le PIN (une dernière fois, puis il est réécrit sans).
         const needsPin = req.op === 'load' && (await vault.needsPin(origin, deviceId));
+        // « Toujours autoriser » coché auparavant pour cette origine : accord implicite, sans fenêtre. Jamais pour
+        // `create` (remplacer une clé demande toujours l'accord) ni pour un ancien enregistrement à PIN.
+        if (req.op === 'load' && !needsPin && (await this.deps.autoApprove.has(origin))) {
+          const dk = await vault.load(origin, deviceId, null);
+          try {
+            return { dk: toB64(dk) };
+          } finally {
+            dk.fill(0);
+          }
+        }
         // Repère montré dans la fenêtre : la date d'enregistrement de la clé, lue dans le coffre (jamais la page).
         const createdAt =
           req.op === 'load' ? ((await vault.list({ origin })).find((e) => e.deviceId === deviceId.toLowerCase())?.createdAt ?? null) : null;
@@ -114,6 +127,8 @@ export class Router {
           replacing: req.op === 'create' && exists,
           needsPin,
           createdAt,
+          canRemember: req.op === 'load' && !needsPin,
+          remember: () => this.deps.autoApprove.add(origin),
           attempt: (pin) => (req.op === 'create' ? vault.create(origin, deviceId) : vault.load(origin, deviceId, pin)),
         });
         try {
@@ -150,7 +165,7 @@ export class Router {
         if (pin !== null && (typeof pin !== 'string' || pin.length > 64)) {
           return { ok: false, error: { code: 'bad-request', terminal: false } };
         }
-        return await prompts.submit(sessionId, pin);
+        return await prompts.submit(sessionId, pin, m.remember === true);
       }
       default:
         return { ok: false, error: { code: 'bad-request' } };
@@ -168,13 +183,25 @@ export class Router {
 
     switch (m.op) {
       case 'list':
-        return { ok: true, result: { entries: await this.deps.vault.list(), allowedOrigins: [...this.deps.allowedOrigins] } };
+        return {
+          ok: true,
+          result: {
+            entries: await this.deps.vault.list(),
+            allowedOrigins: [...this.deps.allowedOrigins],
+            autoApproved: await this.deps.autoApprove.list(),
+          },
+        };
       case 'hostAccess':
         return { ok: true, result: { hosts: await this.deps.hostAccess() } };
       case 'remove': {
         if (!isValidOrigin(m.origin) || !isUuid(m.deviceId)) return errorResponse(null, 'bad-request');
         await this.deps.vault.remove(m.origin, m.deviceId);
         return { ok: true, result: { removed: true } };
+      }
+      case 'forgetAutoApprove': {
+        if (!isValidOrigin(m.origin)) return errorResponse(null, 'bad-request');
+        await this.deps.autoApprove.remove(m.origin);
+        return { ok: true, result: { forgotten: true } };
       }
       default:
         return errorResponse(null, 'bad-request');

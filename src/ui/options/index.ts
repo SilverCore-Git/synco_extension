@@ -16,6 +16,7 @@ const handlers: UiHandlers = {
   askRemove: (origin, deviceId) => model.askRemove(origin, deviceId),
   cancelRemove: () => model.cancelRemove(),
   confirmRemove: () => void model.confirmRemove(),
+  forgetAutoApprove: (origin) => void model.forgetAutoApprove(origin),
   dismissDraft: () => void drafts.dismiss().then(loadDraft),
   openSynco: () => {
     const origin = model.current.hosts.find((x) => x.granted)?.origin;

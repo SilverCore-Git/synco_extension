@@ -16,8 +16,8 @@ export function createPromptBackend(sessionId: string): PromptBackend {
       const r = (await send({ type: 'ping' })) as { ok?: boolean } | undefined;
       return r?.ok === true;
     },
-    async submit(pin) {
-      const r = (await send({ type: 'submit', pin })) as SubmitOutcome | undefined;
+    async submit(pin, remember) {
+      const r = (await send({ type: 'submit', pin, remember })) as SubmitOutcome | undefined;
       return r && typeof r === 'object' && 'ok' in r ? r : { ok: false, error: { code: 'unavailable', terminal: true } };
     },
     async cancel() {
